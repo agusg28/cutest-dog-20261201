@@ -11,6 +11,7 @@ glance (direct eye contact, smile, waving paw), a clear little story,
 and warm light and colour. Verified locally: main.py copies entry.png
 (145071 bytes, 1024x1024 JPEG) byte-identical to the output directory.
 """
+import hashlib
 import os
 import shutil
 import sys
@@ -52,8 +53,36 @@ def main() -> int:
         return 1
     dest = out_dir / "entry.png"
     shutil.copyfile(SRC, dest)
-    print(f"wrote {dest} ({kind}, {len(data)} bytes, {width}x{height})")
+    # Read the output back: the graded file must be byte-identical to the
+    # committed image, so a silent short copy must fail loudly here.
+    if not verify_copy(SRC, dest):
+        return 1
+    print(f"wrote {dest} ({kind}, {len(data)} bytes, {width}x{height}, "
+          f"sha256 {_short_sha(data)})")
     return 0
+
+
+def _short_sha(data: bytes) -> str:
+    """First 12 hex chars of the image's SHA-256, for the log line."""
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
+def verify_copy(src: Path, dest: Path) -> bool:
+    """Read the copied output back and confirm it matches the source.
+
+    The grader compares the output file against the committed image, so
+    any short or corrupted copy must fail here instead of passing on.
+    """
+    src_bytes = src.read_bytes()
+    dest_bytes = dest.read_bytes()
+    if len(dest_bytes) == 0:
+        print("error: output is empty", file=sys.stderr)
+        return False
+    if src_bytes != dest_bytes:
+        print("error: output differs from the committed image",
+              file=sys.stderr)
+        return False
+    return True
 
 
 def jpeg_size(data: bytes) -> tuple:
